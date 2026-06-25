@@ -1,84 +1,34 @@
-const FoundItem = require('../models/FoundItem');
-const LostItem = require('../models/LostItem');
-const calculateMatchScore = require('../utils/matchHelper');
-
 exports.addFoundItem = async (req, res) => {
-try {
-const {
-category,
-description,
-keywords,
-dateFound,
-location,
-priority
-} = req.body;
+  try {
 
-```
-const newItem = new FoundItem({
-  user: req.user.id,
-  category,
-  description,
-  keywords: keywords ? keywords.split(',') : [],
-  dateFound,
-  location,
-  priority: priority || 'normal',
-  image: req.file ? req.file.filename : null
-});
+    console.log("NEW CONTROLLER RUNNING");
 
-await newItem.save();
+    const newItem = new FoundItem({
+      user: req.user.id,
+      category: req.body.category,
+      description: req.body.description,
+      keywords: req.body.keywords
+        ? req.body.keywords.split(',')
+        : [],
+      dateFound: req.body.dateFound,
+      location: req.body.location,
+      image: req.file ? req.file.filename : null
+    });
 
-const lostItems = await LostItem.find({ category });
+    await newItem.save();
 
-let bestMatch = null;
-let bestScore = 0;
-let confidence = 'Low';
+    return res.status(201).json({
+      success: true,
+      message: "Found item submitted successfully",
+      data: newItem
+    });
 
-for (const lost of lostItems) {
-  const score = calculateMatchScore(lost, newItem);
+  } catch (error) {
+    console.error(error);
 
-  if (score > bestScore) {
-    bestScore = score;
-    bestMatch = lost;
+    return res.status(500).json({
+      success: false,
+      message: error.message
+    });
   }
-}
-
-if (bestMatch && bestScore >= 50) {
-
-  if (bestScore >= 80) {
-    confidence = 'High';
-  } else if (bestScore >= 60) {
-    confidence = 'Medium';
-  }
-
-  newItem.matchedWith = bestMatch._id;
-  newItem.matchScore = bestScore;
-  newItem.matchConfidence = confidence;
-
-  await newItem.save();
-
-  bestMatch.status = 'matched';
-  await bestMatch.save();
-}
-
-res.status(201).json({
-  message: 'Found item submitted successfully',
-  autoMatched: !!bestMatch,
-  matchScore: bestScore,
-  matchConfidence: confidence,
-  matchedWith: bestMatch,
-  data: newItem
-});
-```
-
-} catch (error) {
-console.error(error);
-
-```
-res.status(500).json({
-  message: 'Server error',
-  error: error.message
-});
-```
-
-}
 };
